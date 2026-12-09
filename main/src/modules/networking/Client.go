@@ -1,12 +1,15 @@
 package networking
 
 import (
+	"GoChat/main/src/modules/communications"
 	"GoChat/main/src/modules/utilities"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net"
+	"strings"
 	"time"
+
 	"github.com/coder/websocket"
 )
 
@@ -27,7 +30,7 @@ func searchForServer() (*websocket.Conn, bool) {
 	connection, err := net.DialUDP("udp", nil, RemoteAddress)
 	buffer := make([]byte, 1024)
 
-	connection.Write([]byte("GOCHAT"))
+	connection.Write([]byte(communications.Signature))
 	connection.SetReadDeadline(time.Now().Add(maximumClientWaitTime * time.Second))
 	BytesRead, TargetServerInfo, err = connection.ReadFromUDP(buffer)
 
@@ -37,7 +40,7 @@ func searchForServer() (*websocket.Conn, bool) {
 		for Attempt := 1; Attempt <= maxRetries; Attempt++ {
 			connection, err := net.DialUDP("udp", nil, RemoteAddress)
 			connection.SetReadDeadline(time.Now().Add(maximumClientWaitTime * time.Second))
-			connection.Write([]byte("GOCHAT"))
+			connection.Write([]byte(communications.Signature))
 			BytesRead, TargetServerInfo, err = connection.ReadFromUDP(buffer)
 
 			if err != nil {
@@ -59,7 +62,23 @@ func searchForServer() (*websocket.Conn, bool) {
 	}
 
 	//TODO: Check if server is compatible with client version
-	
+	OwnData,err := utilities.GetOwnAppData()
+	if err != nil {
+		panic(err)
+	}
+
+	OwnVersion := strings.Split(OwnData.Version, ".")
+	ServerVersion := strings.Split(responsedata.Version, ".")
+
+	if responsedata.Release != OwnData.Release{
+		return nil,false
+
+	} else if OwnVersion[0] != ServerVersion[0] {
+		return nil,false
+	} else if OwnVersion[1] != ServerVersion[1] {
+		println("Warning: Server and client minor versions do not match. This may cause issues.")
+
+	}
 	ServerAddr := TargetServerInfo.String()
 	ctx := context.Background()
 

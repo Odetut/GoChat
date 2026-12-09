@@ -10,6 +10,8 @@ import (
 )
 
 // WORK IN PROGRESS
+var PrivateKey *ecdh.PrivateKey
+var PublicKey *ecdh.PublicKey
 
 func CreateKeyPair() (*ecdh.PublicKey, *ecdh.PrivateKey, error){
 	Curve := ecdh.X25519()
