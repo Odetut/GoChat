@@ -1,10 +1,12 @@
 package security
 
 import (
+	"crypto/aes"
 	"crypto/ecdh"
-	"crypto/rand"
 	"crypto/hkdf"
+	"crypto/rand"
 	"crypto/sha256"
+	"crypto/cipher"
 )
 
 // WORK IN PROGRESS
@@ -30,9 +32,7 @@ func CalculateSecret(PrivateKey *ecdh.PrivateKey,OtherPublicKey *ecdh.PublicKey)
 
 // Secret, Secret I wanna secret
 func DeriveKey(Secret []byte) ([]byte,error){
-
 	return hkdf.Key(sha256.New,Secret,nil,"GoChat Encryption Key",32)
-
 }
 
 
@@ -47,3 +47,40 @@ func GetSalt() ([]byte,error){
 	return salt,nil
 
 }
+
+
+func CreateKey() ([]byte,error){
+	key := make([]byte,32) 
+	if _,err := rand.Reader.Read(key); err != nil{
+		return nil,err
+	}
+
+	return key,nil
+}
+
+func EncryptMessage(key []byte, Message string) ([]byte,error){
+	messageBytes := []byte(Message)
+
+	block,err := aes.NewCipher(key)
+	if err != nil{
+		return nil,err
+	}
+
+	gcm,err := cipher.NewGCM(block)
+
+	if err != nil{
+		return nil,err
+	}
+
+	Nonce := make([]byte,gcm.NonceSize())
+	if _,err := rand.Reader.Read(Nonce); err != nil{
+		return nil,err
+	}
+	
+	ciphertext := gcm.Seal(Nonce,Nonce,messageBytes,nil)
+	
+
+	return ciphertext,nil
+
+}
+

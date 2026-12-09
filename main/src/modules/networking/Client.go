@@ -1,90 +1,89 @@
 package networking
 
 import (
+	"GoChat/main/src/modules/utilities"
+	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"time"
-	"GoChat/main/src/modules/utilities"
-	"encoding/json"
+	"github.com/coder/websocket"
 )
 
-
-
-
-
-
 // Init
-const MaximumWaitTime = 15 // seconds
-const MaxRetries = 3
-const Address = "255.255.255.255:8080" // Temporary port
+const maximumClientWaitTime = 15 // seconds
+const maxRetries = 3
+const searchAddress = "255.255.255.255:8080" // Temporary port
 
-
-func searchForServer() bool {
+func searchForServer() (*websocket.Conn, bool) {
 	var TargetServerInfo *net.UDPAddr
 	var BytesRead int
-	RemoteAddress, err := net.ResolveUDPAddr("udp", Address)
+	RemoteAddress, err := net.ResolveUDPAddr("udp", searchAddress)
 	if err != nil {
 		panic(err)
 	}
 
 	fmt.Println("Looking for server...")
-	Connection, err := net.DialUDP("udp", nil, RemoteAddress)
+	connection, err := net.DialUDP("udp", nil, RemoteAddress)
 	buffer := make([]byte, 1024)
 
-	Connection.Write([]byte("GOCHAT"))
-	Connection.SetReadDeadline(time.Now().Add(MaximumWaitTime * time.Second))
-	BytesRead, TargetServerInfo, err = Connection.ReadFromUDP(buffer)
+	connection.Write([]byte("GOCHAT"))
+	connection.SetReadDeadline(time.Now().Add(maximumClientWaitTime * time.Second))
+	BytesRead, TargetServerInfo, err = connection.ReadFromUDP(buffer)
 
 	if err != nil {
-		Connection.Close()
+		connection.Close()
 
-		for Attempt := 1; Attempt != MaxRetries; Attempt++ {
-			Connection, err := net.DialUDP("udp", nil, RemoteAddress)
-			Connection.SetReadDeadline(time.Now().Add(MaximumWaitTime * time.Second))
-			Connection.Write([]byte("GOCHAT"))
-			BytesRead, TargetServerInfo, err = Connection.ReadFromUDP(buffer)
-				
+		for Attempt := 1; Attempt <= maxRetries; Attempt++ {
+			connection, err := net.DialUDP("udp", nil, RemoteAddress)
+			connection.SetReadDeadline(time.Now().Add(maximumClientWaitTime * time.Second))
+			connection.Write([]byte("GOCHAT"))
+			BytesRead, TargetServerInfo, err = connection.ReadFromUDP(buffer)
 
 			if err != nil {
 				//Error Handle
 
 			} else {
-				Connection.Close()
+				connection.Close()
 				break
 			}
 
 		}
 	}
 
-	Response := buffer[:BytesRead] // Check Server info to see compatibility
-	var ResponseData utilities.AppData
+	response := buffer[:BytesRead] // Check Server info to see compatibility
+	var responsedata utilities.AppData
 
-	if err := json.Unmarshal(Response,&ResponseData) ; err != nil{
+	if err := json.Unmarshal(response, &responsedata); err != nil {
 		//Do stuff aka We failed now panic and say server is incompatible
 	}
 
+	//TODO: Check if server is compatible with client version
 	
-	
-	
-
 	ServerAddr := TargetServerInfo.String()
+	ctx := context.Background()
 
 
-	// Attempt to connect via TCP if server is compatible 
+	Server, _, err := websocket.Dial(ctx,"ws://"+ServerAddr+"/ws",nil)
 
-	return true
+	if err != nil {
+		panic(err)
+	}
+	return Server, true
 }
 
-// func Disconnect() {
-// 	fmt.Println("Disconnecting from server...")
-// 	Connection.Close()
-// }
+func Disconnect(connection *websocket.Conn) {
+	fmt.Println("Disconnecting from server...")
+	connection.Close(websocket.StatusNormalClosure, "Client disconnected")
+}
 
 // Starts looking for a server. Returns false if no server
-func StartClient() bool {
-	if !searchForServer() {
-		return false
+func StartClient() (*websocket.Conn,bool) {
+	connection, Success := searchForServer()
+
+	if !Success {
+		return nil, false
 	}
 
-	return true
+	return connection,true
 }
