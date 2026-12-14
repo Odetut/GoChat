@@ -12,17 +12,17 @@ import (
 // WORK IN PROGRESS
 var PrivateKey *ecdh.PrivateKey
 var PublicKey *ecdh.PublicKey
-
+var err error
 func CreateKeyPair() (*ecdh.PublicKey, *ecdh.PrivateKey, error){
 	Curve := ecdh.X25519()
 
-	PrivateKey,err := Curve.GenerateKey(rand.Reader)
+	PrivateKey,err = Curve.GenerateKey(rand.Reader)
 
 	if err != nil{
 		return nil,nil, err
 	}
 
-	PublicKey := PrivateKey.PublicKey()
+	PublicKey = PrivateKey.PublicKey()
 
 	return PublicKey,PrivateKey,nil
 }
@@ -60,8 +60,8 @@ func CreateKey() ([]byte,error){
 	return key,nil
 }
 
-func EncryptMessage(key []byte, Message string) ([]byte,error){
-	messageBytes := []byte(Message)
+func EncryptMessage(key []byte, messageBytes []byte) ([]byte,error){
+	
 
 	block,err := aes.NewCipher(key)
 	if err != nil{
